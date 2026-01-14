@@ -6,11 +6,11 @@
     <div class="header-right">
       <div class="header-info">
         <span class="info-item">
-          <el-icon><timer /></el-icon>
+          <el-icon><Timer /></el-icon>
           {{ currentTime }}
         </span>
         <span class="info-item">
-          <el-icon><user /></el-icon>
+          <el-icon><User /></el-icon>
           管理员
         </span>
         <span class="info-item">
@@ -60,7 +60,7 @@ onUnmounted(() => {
   align-items: center;
   padding: 0 20px;
   height: 60px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #e0e0e0 0%, #808080 100%);
   color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }

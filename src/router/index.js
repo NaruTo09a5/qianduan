@@ -153,37 +153,37 @@ const router = createRouter({
   routes
 })
 
-// /* ================= 路由守卫 ================= */
-// router.beforeEach((to, from, next) => {
-//   console.log('路由跳转:', from.path, '->', to.path)
+/* ================= 路由守卫 ================= */
+router.beforeEach((to, from, next) => {
+  console.log('路由跳转:', from.path, '->', to.path)
   
-//   // 获取token和用户类型
-//   const token = localStorage.getItem('token')
-//   const userType = localStorage.getItem('userType') // admin / elder
-//   const requiresAuth = to.matched.some(r => r.meta.requiresAuth)
+  // 获取token和角色
+  const token = localStorage.getItem('token')
+  const role = localStorage.getItem('role')
+  const requiresAuth = to.matched.some(r => r.meta.requiresAuth)
 
-//   // 未登录但访问受保护页面
-//   if (requiresAuth && !token) {
-//     // 需要认证但没有token，重定向到登录页面
-//     next('/login')
-//     return
-//   }
+  // 未登录但访问受保护页面
+  if (requiresAuth && !token) {
+    // 需要认证但没有token，重定向到登录页面
+    next('/login')
+    return
+  }
 
-//   // 已登录访问登录页
-//   if (to.path === '/login' && token) {
-//     return userType === 'elder'
-//       ? next('/elder/home')
-//       : next('rooms')
-//   }
+  // 已登录访问登录页
+  if (to.path === '/login' && token) {
+    return role === 'elder'
+      ? next('/elder/home')
+      : next('rooms')
+  }
 
-//   // 角色校验
-//   const routeRole = to.matched.find(r => r.meta.role)?.meta.role
-//   if (routeRole && routeRole !== userType) {
-//     return next('/login')
-//   }
+  // 角色校验
+  const routeRole = to.matched.find(r => r.meta.role)?.meta.role
+  if (routeRole && routeRole !== role) {
+    return next('/login')
+  }
 
-//   // 正常跳转
-//   next()
-// })
+  // 正常跳转
+  next()
+})
 
 export default router

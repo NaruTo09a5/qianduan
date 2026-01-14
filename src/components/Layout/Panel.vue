@@ -83,6 +83,9 @@ const customStyle = computed(() => {
   position: relative;
   width: 100%;
   height: calc(100% - 50px);
-  overflow: hidden;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

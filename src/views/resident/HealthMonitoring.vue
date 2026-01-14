@@ -328,16 +328,33 @@ const fetchHealthAlerts = async () => {
     // 添加residentId参数，与健康监测可视化组件保持一致
     const response = await getHealthAlerts({ residentId: '' })
     if (response.data.success) {
-      healthAlerts.value = response.data.data || []
+      const newAlerts = response.data.data || []
+      
+      // 将新获取的预警添加到现有数组中，避免覆盖
+      newAlerts.forEach(alert => {
+        // 为每个预警生成唯一标识符
+        const alertKey = `${alert.title}-${alert.description}-${alert.type}`
+        
+        // 检查预警是否已存在，避免重复添加
+        const exists = healthAlerts.value.some(existingAlert => {
+          const existingKey = `${existingAlert.title}-${existingAlert.description}-${existingAlert.type}`
+          return existingKey === alertKey
+        })
+        
+        if (!exists) {
+          // 添加时间戳，用于排序和标识
+          alert.timestamp = new Date().getTime()
+          healthAlerts.value.push(alert)
+        }
+      })
+      
+      // 按时间顺序排序，最新的预警显示在最上面
+      healthAlerts.value.sort((a, b) => b.timestamp - a.timestamp)
     } else {
       console.warn('获取健康预警失败:', response.data.message)
-      // 不显示错误消息，只在控制台输出
-      healthAlerts.value = []
     }
   } catch (error) {
     console.error('获取健康预警失败:', error)
-    // 不显示错误消息，只在控制台输出
-    healthAlerts.value = []
   }
 }
 

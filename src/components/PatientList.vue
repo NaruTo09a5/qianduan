@@ -34,7 +34,9 @@
         @click="selectPatient(patient)"
       >
         <div class="patient-avatar">
-          <img :src="patient.photo" :alt="patient.name" />
+          <el-avatar size="large" :icon="User">
+            {{ patient.name.substring(0, 1) }}
+          </el-avatar>
           <div class="risk-indicator" :class="patient.risk_level"></div>
         </div>
         <div class="patient-info">
@@ -68,15 +70,26 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { Search, HomeFilled } from '@element-plus/icons-vue';
-import { getActiveResidentsData } from '../mock/database';
+import { ref, computed, watch } from 'vue';
+import { Search, HomeFilled, User } from '@element-plus/icons-vue';
+
+// 定义组件属性，接收外部传递的老人数据
+const props = defineProps({
+  residents: {
+    type: Array,
+    default: () => []
+  }
+});
 
 const emit = defineEmits(['select-patient']);
 
-const patients = ref([]);
 const searchQuery = ref('');
 const selectedPatientId = ref(null);
+
+// 使用外部传递的数据，只显示入住状态的老人
+const patients = computed(() => {
+  return props.residents.filter(patient => patient.status === '入住');
+});
 
 const totalResidents = computed(() => patients.value.length);
 const highRiskCount = computed(() => {
@@ -97,21 +110,24 @@ const filteredPatients = computed(() => {
   });
 });
 
-const loadPatients = () => {
-  patients.value = getActiveResidentsData();
-  if (patients.value.length > 0) {
-    selectPatient(patients.value[0]);
-  }
-};
-
 const selectPatient = (patient) => {
   selectedPatientId.value = patient.id;
   emit('select-patient', patient);
 };
 
-onMounted(() => {
-  loadPatients();
-});
+// 监听外部数据变化，自动选择第一个老人
+watch(() => patients.value, (newPatients) => {
+  if (newPatients.length > 0 && !selectedPatientId.value) {
+    selectPatient(newPatients[0]);
+  } else if (newPatients.length > 0 && selectedPatientId.value) {
+    // 检查当前选中的老人是否还在列表中
+    const selectedPatient = newPatients.find(p => p.id === selectedPatientId.value);
+    if (!selectedPatient) {
+      // 如果不在，选择第一个老人
+      selectPatient(newPatients[0]);
+    }
+  }
+}, { deep: true, immediate: true });
 </script>
 
 <style scoped>
@@ -213,13 +229,15 @@ onMounted(() => {
   margin-right: 12px;
 }
 
-.patient-avatar img {
+.patient-avatar .el-avatar {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  object-fit: cover;
   border: 2px solid #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 24px;
+  background: #409eff;
+  color: white;
 }
 
 .risk-indicator {

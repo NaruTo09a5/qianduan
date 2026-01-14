@@ -8,166 +8,174 @@
           </svg>
         </div>
         <div class="header-title">
-          <h1>智慧健康监测中心</h1>
-          <span class="subtitle">Intelligent Health Monitoring Platform</span>
+          <h1>健康监测可视化看板</h1>
         </div>
       </div>
       <div class="header-right">
-        <div class="status-indicator">
-          <span class="dot pulse"></span> 系统运行正常
-        </div>
         <div class="time-display">{{ currentTime }}</div>
+        <div class="admin-identity">管理员</div>
+        <div class="status-indicator">
+          <span class="dot pulse"></span> 实时监测中
+        </div>
       </div>
     </header>
 
     <div class="dashboard-grid">
       
       <aside class="grid-column left-column">
-        <div class="glass-card control-card">
+        <!-- 在住老人列表模块 -->
+        <div class="glass-card resident-list-card">
           <div class="card-header">
-            <span class="icon">⚡</span> 监控对象选择
-          </div>
-          <div class="control-body">
-            <div class="control-row">
-              <label class="input-label">选择居民</label>
-              <select v-model="currentResidentId" @change="handleResidentChange" class="modern-select">
-                <option v-for="r in residents" :key="r.id" :value="r.id">
-                  {{ r.name }} ({{ r.room_number }}-{{ r.bed_number }})
-                </option>
-              </select>
+            <span class="icon">👥</span> 在住老人列表
+            <div class="dynamic-tags">
+              <span class="tag">
+                <el-tag type="success" size="small">{{ totalResidents }}</el-tag>
+                总人数
+              </span>
+              <span class="tag">
+                <el-tag type="danger" size="small">{{ highRiskCount }}</el-tag>
+                高危
+              </span>
             </div>
-            
-            <div class="control-row">
-              <label class="input-label">图表视图</label>
-              <select v-model="dataType" @change="updateTrendChart" class="modern-select">
-                <option value="bp">血压趋势 (72h)</option>
-                <option value="temp">体温监测 (24h)</option>
-              </select>
-            </div>
-
-            <button class="refresh-btn" @click="loadResidentData" :disabled="loading">
-              <span v-if="!loading">↻ 刷新实时数据</span>
-              <span v-else>加载中...</span>
-            </button>
           </div>
-        </div>
-
-        <div class="glass-card profile-card" v-if="currentResident">
-          <div class="card-header">
-            <span class="icon">👤</span> 档案信息
+          <div class="search-box">
+            <el-input
+              v-model="searchQuery"
+              placeholder="搜索老人姓名或房间号"
+              clearable
+              size="small"
+              class="resident-search"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
           </div>
-          <div class="profile-body">
-            <div class="avatar-section">
-              <div class="avatar-circle">{{ currentResident.name ? currentResident.name.substring(0,1) : '无' }}</div>
-              <div class="risk-tag low">在住</div>
-            </div>
-            <div class="info-grid">
-              <div class="info-item">
-                <label>姓名</label>
-                <span>{{ currentResident.name }}</span>
+          <div class="resident-list">
+            <div
+              v-for="resident in filteredResidents"
+              :key="resident.id"
+              class="resident-item"
+              :class="{ active: currentResidentId === resident.id }"
+              @click="selectResident(resident)"
+            >
+              <div class="resident-avatar">
+                <img :src="resident.photo || '/avatar/default.png'" :alt="resident.name" />
+                <div class="risk-indicator" :class="resident.risk_level"></div>
               </div>
-              <div class="info-item">
-                <label>年龄/性别</label>
-                <span>{{ currentResident.age }}岁 / {{ currentResident.gender }}</span>
-              </div>
-              <div class="info-item">
-                <label>房间号</label>
-                <span class="highlight-cyan">{{ currentResident.room_number }}房</span>
-              </div>
-              <div class="info-item">
-                <label>床位号</label>
-                <span>{{ currentResident.bed_number }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card sleep-card">
-          <div class="card-header">
-            <span class="icon">🌙</span> 昨夜睡眠 ({{ sleepData.sleepQuality || '--' }})
-          </div>
-          <div class="sleep-body" v-if="sleepData.sleepDuration">
-            <div class="sleep-score">
-              <span class="score-val">{{ sleepData.sleepDuration }}<small>h</small></span>
-              <span class="score-label">总睡眠时长</span>
-            </div>
-            <div class="sleep-bars">
-              <div class="bar-group">
-                <div class="bar-info">
-                  <span>深睡 ({{ calcPercent(sleepData.deepSleepDuration, sleepData.sleepDuration) }}%)</span>
-                  <span>{{ sleepData.deepSleepDuration }}h</span>
+              <div class="resident-info">
+                <div class="info-main">
+                  <h4 class="resident-name">{{ resident.name }}</h4>
+                  <div class="resident-basic">
+                    <span class="age">{{ resident.age }}岁</span>
+                    <span class="gender">{{ resident.gender }}</span>
+                  </div>
                 </div>
-                <div class="progress-track">
-                  <div class="progress-fill deep" :style="{ width: calcPercent(sleepData.deepSleepDuration, sleepData.sleepDuration) + '%' }"></div>
-                </div>
-              </div>
-              <div class="bar-group">
-                <div class="bar-info">
-                  <span>浅睡 ({{ calcPercent(sleepData.lightSleepDuration, sleepData.sleepDuration) }}%)</span>
-                  <span>{{ sleepData.lightSleepDuration }}h</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill light" :style="{ width: calcPercent(sleepData.lightSleepDuration, sleepData.sleepDuration) + '%' }"></div>
+                <div class="resident-detail">
+                  <div class="room-info">
+                    <el-icon><HomeFilled /></el-icon>
+                    {{ resident.room_number }}-{{ resident.bed_number }}
+                  </div>
+                  <div class="health-brief">
+                    <div class="health-item">
+                      <span class="label">血压</span>
+                      <span class="value">{{ resident.latestHealth?.bp?.systolic || 0 }}/{{ resident.latestHealth?.bp?.diastolic || 0 }}</span>
+                    </div>
+                    <div class="health-item">
+                      <span class="label">心率</span>
+                      <span class="value">{{ resident.latestHealth?.hr || 0 }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="sleep-meta">
-              入睡: {{ formatTimeOnly(sleepData.fallAsleepTime) }} | 醒来: {{ formatTimeOnly(sleepData.wakeUpTime) }}
-            </div>
+            <div class="no-data" v-if="filteredResidents.length === 0">暂无在住老人</div>
           </div>
-          <div class="no-data" v-else>暂无睡眠记录</div>
         </div>
       </aside>
 
       <main class="grid-column center-column">
-        <div class="glass-card map-card">
-          <div class="card-absolute-header">
-            <h3>📍 老人实时位置监测</h3>
-            <div class="live-tag">LIVE</div>
+        <!-- 第一行：实时体征卡片模块 -->
+        <div class="card-row">
+          <div class="glass-card vitals-card">
+            <div class="card-header">
+              <span class="icon">💨</span> 血氧饱和度
+            </div>
+            <div class="vital-card-content">
+              <div ref="oxygenGauge" class="echarts-gauge"></div>
+              <div class="vital-value">{{ currentVitals.oxygen || 0 }}%</div>
+            </div>
           </div>
-          <LocationMap :residents="residents" :title="'老人实时位置监测'" />
-          <div class="grid-overlay"></div>
+          <div class="glass-card vitals-card">
+            <div class="card-header">
+              <span class="icon">🌡️</span> 体温
+            </div>
+            <div class="vital-card-content">
+              <div ref="temperatureGauge" class="echarts-gauge"></div>
+              <div class="vital-value">{{ currentVitals.temperature || 0 }}°C</div>
+            </div>
+          </div>
+          <div class="glass-card vitals-card">
+            <div class="card-header">
+              <span class="icon">❤️</span> 收缩压
+            </div>
+            <div class="vital-card-content">
+              <div ref="systolicGauge" class="echarts-gauge"></div>
+              <div class="vital-value">{{ currentVitals.bp?.systolic || 0 }}mmHg</div>
+            </div>
+          </div>
+          <div class="glass-card vitals-card">
+            <div class="card-header">
+              <span class="icon">🍬</span> 血糖
+            </div>
+            <div class="vital-card-content">
+              <div ref="bloodSugarGauge" class="echarts-gauge"></div>
+              <div class="vital-value">{{ currentVitals.sugar?.level || 0 }}mmol/L</div>
+            </div>
+          </div>
         </div>
 
-        <div class="glass-card trend-card">
-          <div class="card-header transparent">
-            <h3>📈 {{ dataType === 'bp' ? '72小时 血压趋势' : '24小时 体温监测' }}</h3>
+        <!-- 第二行：体征趋势图和健康综合评估 -->
+        <div class="card-row">
+          <div class="glass-card trend-card">
+            <div class="card-header">
+              <h3>📈 近7天体征趋势</h3>
+            </div>
+            <div ref="trendChart" class="echarts-container trend-chart"></div>
           </div>
-          <div ref="trendChart" class="echarts-container trend-chart"></div>
+          <div class="glass-card assessment-card">
+            <div class="card-header">
+              <h3>📊 健康综合评估</h3>
+            </div>
+            <div ref="assessmentChart" class="echarts-container assessment-chart"></div>
+          </div>
+        </div>
+
+        <!-- 第三行：3D楼层可视化和老人实时位置 -->
+        <div class="card-row">
+          <div class="glass-card building-card">
+            <div class="card-header">
+              <h3>🏢 3D楼层可视化</h3>
+              <div class="building-controls">
+                <el-button size="small" @click="switchFloor(1)">切换到1楼</el-button>
+                <el-button size="small" @click="resetView">重置视角</el-button>
+              </div>
+            </div>
+            <BuildingScene :residents="residents" />
+          </div>
+          <div class="glass-card map-card">
+            <div class="card-absolute-header">
+              <h3>📍 老人实时位置</h3>
+              <div class="live-tag">LIVE</div>
+            </div>
+            <LocationMap :residents="residents" :title="'老人实时位置'" />
+            <div class="grid-overlay"></div>
+          </div>
         </div>
       </main>
 
       <aside class="grid-column right-column">
-        <div class="glass-card gauge-card">
-          <div class="card-header">
-            <span class="icon">💓</span> 实时体征快照
-          </div>
-          <div class="gauge-wrapper">
-            <div class="gauge-single">
-              <div ref="hrGauge" class="echarts-gauge"></div>
-              <div class="gauge-meta">心率 (BPM)</div>
-            </div>
-            <div class="gauge-single">
-              <div ref="spo2Gauge" class="echarts-gauge"></div>
-              <div class="gauge-meta">血氧 (%)</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card advice-card">
-          <div class="card-header">
-            <span class="icon">🤖</span> AI 护理建议
-          </div>
-          <div class="advice-content">
-            <div class="ai-avatar">AI</div>
-            <div class="ai-bubble">
-              <p v-if="vitals.heartRate > 100">检测到心率偏快，建议护工巡查并安抚老人情绪。</p>
-              <p v-else-if="vitals.bloodOxygen > 0 && vitals.bloodOxygen < 95">血氧饱和度略低，建议开窗通风或进行吸氧护理。</p>
-              <p v-else>当前体征数据平稳，请继续保持日常护理标准。</p>
-            </div>
-          </div>
-        </div>
-
+        <!-- 实时预警日志 -->
         <div class="glass-card log-card">
           <div class="card-header">
             <span class="icon">🔔</span> 实时预警日志
@@ -198,159 +206,526 @@ import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import * as echarts from 'echarts';
 import request from '@/utils/request'; // 引入请求工具
 import { ElMessage } from 'element-plus';
+import { Search, HomeFilled } from '@element-plus/icons-vue';
 import LocationMap from '@/components/GIS/LocationMap.vue'; // 引入位置地图组件
+import BuildingScene from '@/components/3D/BuildingScene.vue'; // 引入3D楼层组件
+import { getTemperature, getBloodPressure, getBloodOxygen, getBloodSugar, getHeartRate, getSleep } from '@/api/healthVisual'; // 引入健康可视化API
+import { getResidentList } from '@/api/resident'; // 引入居民管理API
 
 // --- 响应式数据 ---
 const currentTime = ref(new Date().toLocaleString());
 const loading = ref(false);
 const residents = ref([]); // 居民列表
 const currentResidentId = ref(null); // 当前选中的居民ID
-const dataType = ref('bp'); // 图表类型：bp (血压) 或 temp (体温)
+const searchQuery = ref(''); // 搜索关键词
 
 // 监测数据
-const vitals = ref({ heartRate: 0, bloodOxygen: 0, bodyTemperature: 0 });
-const sleepData = ref({});
+const currentVitals = ref({ 
+  heartRate: 0, 
+  oxygen: 0, 
+  temperature: 0,
+  bp: { systolic: 0, diastolic: 0 },
+  sugar: { level: 0 }
+});
 const trendData = ref([]);
 const alerts = ref([]);
+const healthAssessment = ref({
+  name: '健康评分',
+  values: [0, 0, 0, 0, 0, 0]
+});
 
 // 选中的居民对象
 const currentResident = computed(() => {
   return residents.value.find(r => r.id === currentResidentId.value) || {};
 });
 
+// 计算属性：总人数
+const totalResidents = computed(() => {
+  return residents.value.length;
+});
+
+// 计算属性：高危人数
+const highRiskCount = computed(() => {
+  return residents.value.filter(r => r.risk_level === 'high').length;
+});
+
+// 计算属性：过滤后的居民列表
+const filteredResidents = computed(() => {
+  if (!searchQuery.value) {
+    return residents.value;
+  }
+  const query = searchQuery.value.toLowerCase();
+  return residents.value.filter(resident => {
+    return (
+      resident.name.toLowerCase().includes(query) ||
+      resident.room_number.toLowerCase().includes(query) ||
+      resident.bed_number.toLowerCase().includes(query)
+    );
+  });
+});
+
 // DOM Refs
 const trendChart = ref(null);
-const hrGauge = ref(null);
-const spo2Gauge = ref(null);
+const assessmentChart = ref(null);
+const oxygenGauge = ref(null);
+const temperatureGauge = ref(null);
+const systolicGauge = ref(null);
+const bloodSugarGauge = ref(null);
 
 let timer = null;
 let chartInstanceTrend = null;
-let chartInstanceHr = null;
-let chartInstanceSpo2 = null;
+let chartInstanceAssessment = null;
+let chartInstanceOxygen = null;
+let chartInstanceTemperature = null;
+let chartInstanceSystolic = null;
+let chartInstanceBloodSugar = null;
 
 // --- API交互逻辑 ---
 
 // 1. 获取居民列表
-const fetchResidents = async () => {
+const loadResidents = async () => {
   try {
-    const res = await request.get('/health-monitoring/residents');
-    if (res.data && res.data.success && res.data.data) {
-      residents.value = res.data.data;
-      // 默认选中第一个
+    const res = await getResidentList(); // 请求后端接口获取居民列表
+    if (res.data && res.data.data && res.data.data.list) {
+      // 处理API返回数据，添加必要的字段
+      residents.value = res.data.data.list.map(patient => ({
+        ...patient,
+        // 字段映射：驼峰命名转为下划线命名
+        room_number: patient.roomNumber,
+        bed_number: patient.bedNumber,
+        // 确保每个老人都有必要的字段
+        latestHealth: patient.latestHealth || {
+          bp: { systolic: 0, diastolic: 0 },
+          hr: 0,
+          oxygen: 0,
+          temp: 0,
+          sugar: { level: 0 }
+        },
+        // 确保每个老人都有风险等级
+        risk_level: patient.risk_level || 'low',
+        // 确保每个老人都有头像
+        photo: patient.photo || '/avatar/default.png'
+      }));
+      // 如果有居民数据，选中第一个居民作为默认选中
       if (residents.value.length > 0) {
         currentResidentId.value = residents.value[0].id;
-        loadResidentData();
+        loadResidentData(currentResidentId.value); // 加载该居民的健康数据
       }
+    } else {
+      console.error('未能正确返回居民数据');
     }
   } catch (error) {
-    console.error('获取居民列表失败', error);
+    console.error('加载居民数据失败:', error);
+    ElMessage.error('加载居民数据失败，请检查后端服务');
   }
 };
 
 // 2. 加载选中居民的所有数据
-const loadResidentData = async () => {
-  if (!currentResidentId.value) return;
+const loadResidentData = async (residentId) => {
+  if (!residentId) return;
   loading.value = true;
   
   try {
-    const id = currentResidentId.value;
+    const id = residentId;
     
     // 并行请求所有数据接口
     await Promise.all([
       fetchVitals(id),
-      fetchSleep(id),
       fetchTrendData(id),
+      fetchHealthAssessment(id),
       fetchAlerts()
     ]);
     
     // 更新图表
-    updateGauges();
+    updateVitalGauges();
     updateTrendChart();
+    updateAssessmentChart();
     
     ElMessage.success('数据已更新');
   } catch (error) {
     console.error('加载数据失败', error);
-    ElMessage.error('数据加载失败');
+    // 加载默认数据
+    loadDefaultData(residentId);
+    ElMessage.error('加载数据失败，请检查后端服务');
   } finally {
     loading.value = false;
   }
 };
 
-// 获取实时体征 (心率、血氧)
+// 获取实时体征
 const fetchVitals = async (id) => {
-  const res = await request.get(`/health-monitoring/vitals-snapshot/${id}`);
-  if (res.data && res.data.success) {
-    vitals.value = res.data.data;
+  try {
+    // 使用新的API获取各项体征数据
+    const [tempRes, bpRes, oxygenRes, sugarRes, hrRes] = await Promise.all([
+      getTemperature(id),
+      getBloodPressure(id),
+      getBloodOxygen(id),
+      getBloodSugar(id),
+      getHeartRate(id)
+    ]);
+    
+    // 处理数据，获取最新记录
+    const getLatest = (res) => {
+      if (!res || !res.data || !res.data.success) return null;
+      // 处理不同的响应格式
+      const dataArray = Array.isArray(res.data.data) ? res.data.data : [];
+      if (dataArray.length === 0) return null;
+      // 转换数值类型并按时间排序
+      const processedData = dataArray.map(item => {
+        const processed = { ...item };
+        // 将数值字段转换为数字类型
+        Object.keys(processed).forEach(key => {
+          if (key !== 'measure_time' && key !== 'sleep_date' && typeof processed[key] === 'string') {
+            processed[key] = parseFloat(processed[key]);
+          }
+        });
+        return processed;
+      });
+      return processedData.sort((a, b) => new Date(b.measure_time) - new Date(a.measure_time))[0];
+    };
+    
+    // 合并所有体征数据
+    const tempData = getLatest(tempRes);
+    const bpData = getLatest(bpRes);
+    const oxygenData = getLatest(oxygenRes);
+    const sugarData = getLatest(sugarRes);
+    const hrData = getLatest(hrRes);
+    
+    // 映射字段名称以匹配前端期望的数据结构
+    currentVitals.value = {
+      heartRate: hrData?.rate || 0,
+      oxygen: oxygenData?.oxygen_saturation || 0,
+      temperature: tempData?.temperature || 0,
+      bp: bpData || { systolic: 0, diastolic: 0 },
+      sugar: sugarData || { level: 0 }
+    };
+    
+    // 打印日志，方便调试
+    console.log('实时体征数据获取成功:', currentVitals.value);
+  } catch (error) {
+    console.error('获取实时体征失败', error);
+    ElMessage.error('获取实时体征数据失败，请检查网络连接或服务器状态');
+    // 使用空值作为默认
+    currentVitals.value = {
+      heartRate: 0,
+      oxygen: 0,
+      temperature: 0,
+      bp: { systolic: 0, diastolic: 0 },
+      sugar: { level: 0 }
+    };
   }
 };
 
-// 获取睡眠数据
-const fetchSleep = async (id) => {
-  const res = await request.get(`/health-monitoring/sleep-quality/${id}`);
-  if (res.data && res.data.success && res.data.data.length > 0) {
-    sleepData.value = res.data.data[0];
-  } else {
-    sleepData.value = {};
-  }
-};
-
-// 获取趋势数据 (血压或体温)
+// 获取近7天体征趋势数据
 const fetchTrendData = async (id) => {
-  trendData.value = []; // 清空
-  if (dataType.value === 'bp') {
-    const res = await request.get(`/health-monitoring/blood-pressure/${id}`);
-    if (res.data && res.data.success) {
-      // 取最近7条数据，并按时间排序
-      trendData.value = res.data.data
-        .sort((a, b) => new Date(a.measureTime) - new Date(b.measureTime))
-        .slice(-10); 
+  try {
+    trendData.value = [];
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(endDate.getDate() - 7);
+    
+    // 使用新的API获取各项体征数据，包括睡眠数据
+    const [bpRes, sugarRes, hrRes, oxygenRes, tempRes, sleepRes] = await Promise.all([
+      getBloodPressure(id),
+      getBloodSugar(id),
+      getHeartRate(id),
+      getBloodOxygen(id),
+      getTemperature(id),
+      getSleep(id)
+    ]);
+    
+    // 处理各项数据，只保留近7天的记录
+    const processData = (res, dateKey, valueKey) => {
+      if (!res || !res.data || !res.data.success) return [];
+      // 处理不同的响应格式
+      const dataArray = Array.isArray(res.data.data) ? res.data.data : [];
+      return dataArray
+        .map(item => {
+          const processed = { ...item };
+          // 将数值字段转换为数字类型
+          Object.keys(processed).forEach(key => {
+            if (key !== 'measure_time' && key !== 'sleep_date' && typeof processed[key] === 'string') {
+              processed[key] = parseFloat(processed[key]);
+            }
+          });
+          return processed;
+        })
+        .filter(item => {
+          const itemDate = new Date(item[dateKey]);
+          return itemDate >= startDate && itemDate <= endDate;
+        })
+        .sort((a, b) => new Date(a[dateKey]) - new Date(b[dateKey]));
+    };
+    
+    // 处理各项体征数据
+    const bpData = processData(bpRes, 'measure_time', 'systolic');
+    const sugarData = processData(sugarRes, 'measure_time', 'level');
+    const hrData = processData(hrRes, 'measure_time', 'rate');
+    const oxygenData = processData(oxygenRes, 'measure_time', 'oxygen_saturation');
+    const tempData = processData(tempRes, 'measure_time', 'temperature');
+    // 处理睡眠数据
+    const sleepData = processData(sleepRes, 'measure_time', 'duration');
+    
+    // 合并所有数据到日期映射中
+    const dateMap = new Map();
+    
+    // 初始化近7天的所有日期
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split('T')[0];
+      dateMap.set(dateStr, {
+        date: dateStr,
+        bp: { systolic: 0, diastolic: 0 },
+        hr: 0,
+        oxygen: 0,
+        temp: 0,
+        sugar: 0,
+        sleep: 0
+      });
     }
-  } else {
-    const res = await request.get(`/health-monitoring/body-temperature/${id}`);
-    if (res.data && res.data.success) {
-      trendData.value = res.data.data
-        .sort((a, b) => new Date(a.measureTime) - new Date(b.measureTime))
-        .slice(-10);
+    
+    // 按日期分组处理各项数据
+    const addDataToMap = (dataArray, type, dateKey) => {
+      dataArray.forEach(item => {
+        const date = new Date(item[dateKey]).toISOString().split('T')[0];
+        if (dateMap.has(date)) {
+          const dayData = dateMap.get(date);
+          
+          switch (type) {
+            case 'bp':
+              dayData.bp.systolic = item.systolic || dayData.bp.systolic;
+              dayData.bp.diastolic = item.diastolic || dayData.bp.diastolic;
+              break;
+            case 'sugar':
+              dayData.sugar = item.level || dayData.sugar;
+              break;
+            case 'hr':
+              dayData.hr = item.rate || dayData.hr;
+              break;
+            case 'oxygen':
+              dayData.oxygen = item.oxygen_saturation || dayData.oxygen;
+              break;
+            case 'temp':
+              dayData.temp = item.temperature || dayData.temp;
+              break;
+            case 'sleep':
+              dayData.sleep = item.duration || item.sleep_duration || item.sleep || dayData.sleep;
+              break;
+          }
+        }
+      });
+    };
+    
+    addDataToMap(bpData, 'bp', 'measure_time');
+    addDataToMap(sugarData, 'sugar', 'measure_time');
+    addDataToMap(hrData, 'hr', 'measure_time');
+    addDataToMap(oxygenData, 'oxygen', 'measure_time');
+    addDataToMap(tempData, 'temp', 'measure_time');
+    addDataToMap(sleepData, 'sleep', 'measure_time');
+    
+    // 转换为数组格式
+    trendData.value = Array.from(dateMap.values()).sort((a, b) => new Date(a.date) - new Date(b.date));
+    
+    // 打印日志，方便调试
+    console.log('体征趋势数据获取成功:', trendData.value);
+    
+  } catch (error) {
+    console.error('获取趋势数据失败', error);
+    ElMessage.error('获取体征趋势数据失败，请检查网络连接或服务器状态');
+    // 生成默认数据
+    const defaultData = [];
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split('T')[0];
+      defaultData.push({
+        date: dateStr,
+        bp: { systolic: 0, diastolic: 0 },
+        hr: 0,
+        oxygen: 0,
+        temp: 0,
+        sugar: 0,
+        sleep: 0
+      });
     }
+    trendData.value = defaultData;
+  }
+};
+
+// 获取健康综合评估数据
+const fetchHealthAssessment = async (id) => {
+  try {
+    // 获取各项健康数据，计算健康评分
+    const [bpRes, sugarRes, hrRes, oxygenRes, tempRes, sleepRes] = await Promise.all([
+      getBloodPressure(id),
+      getBloodSugar(id),
+      getHeartRate(id),
+      getBloodOxygen(id),
+      getTemperature(id),
+      getSleep(id)
+    ]);
+    
+    // 计算各项健康评分（0-100分）
+    const calculateScore = (value, normalRange) => {
+      if (value === 0 || value === null || value === undefined || isNaN(value)) return 0;
+      const { min, max } = normalRange;
+      if (value >= min && value <= max) return 100;
+      if (value < min) return Math.max(0, 100 - (min - value) * 10);
+      return Math.max(0, 100 - (value - max) * 10);
+    };
+    
+    // 获取最新记录
+    const getLatestRecord = (res) => {
+      if (!res || !res.data || !res.data.success) {
+        return null;
+      }
+      // 处理不同的响应格式
+      const dataArray = Array.isArray(res.data.data) ? res.data.data : [];
+      if (dataArray.length === 0) return null;
+      // 转换数值类型并按时间排序
+      const processedData = dataArray.map(item => {
+        const processed = { ...item };
+        // 将数值字段转换为数字类型
+        Object.keys(processed).forEach(key => {
+          if (key !== 'measure_time' && key !== 'sleep_date' && typeof processed[key] === 'string') {
+            processed[key] = parseFloat(processed[key]);
+          }
+        });
+        return processed;
+      });
+      return processedData.sort((a, b) => new Date(b.measure_time) - new Date(a.measure_time))[0];
+    };
+    
+    // 计算各项评分
+    const latestBP = getLatestRecord(bpRes);
+    const latestSugar = getLatestRecord(sugarRes);
+    const latestHR = getLatestRecord(hrRes);
+    const latestOxygen = getLatestRecord(oxygenRes);
+    const latestTemp = getLatestRecord(tempRes);
+    const latestSleep = getLatestRecord(sleepRes);
+    
+    // 血压评分（收缩压）
+    const bpScore = latestBP ? calculateScore(latestBP.systolic, { min: 120, max: 140 }) : 0;
+    // 血糖评分
+    const sugarScore = latestSugar ? calculateScore(latestSugar.level, { min: 4.0, max: 7.0 }) : 0;
+    // 血氧评分
+    const oxygenScore = latestOxygen ? calculateScore(latestOxygen.oxygen_saturation, { min: 95, max: 100 }) : 0;
+    // 体温评分
+    const tempScore = latestTemp ? calculateScore(latestTemp.temperature, { min: 36.0, max: 37.0 }) : 0;
+    // 心率评分
+    const hrScore = latestHR ? calculateScore(latestHR.rate, { min: 60, max: 90 }) : 0;
+    // 睡眠质量评分（根据睡眠时长和质量）
+    let sleepScore = 0;
+    if (latestSleep) {
+      // 根据睡眠时长（理想7-8小时）
+      const sleepDurationScore = latestSleep.sleep_duration ? calculateScore(latestSleep.sleep_duration, { min: 7.0, max: 8.0 }) : 0;
+      // 根据睡眠质量（优=100, 良=80, 中=60, 差=40）
+      const qualityMap = { '优': 100, '良': 80, '中': 60, '差': 40 };
+      const qualityScore = latestSleep.sleep_quality ? (qualityMap[latestSleep.sleep_quality] || 0) : 0;
+      sleepScore = (sleepDurationScore + qualityScore) / 2;
+    }
+    
+    // 计算综合健康评分（平均值）
+    const totalScore = (bpScore + sugarScore + oxygenScore + tempScore + hrScore + sleepScore) / 6;
+    
+    healthAssessment.value = {
+      name: residents.value.find(r => r.id === id)?.name || '健康评分',
+      values: [bpScore, sugarScore, oxygenScore, tempScore, hrScore, sleepScore],
+      totalScore: totalScore.toFixed(1) // 保留一位小数
+    };
+    
+    // 打印日志，方便调试
+    console.log('健康综合评估数据获取成功:', healthAssessment.value);
+    
+  } catch (error) {
+    console.error('获取健康评估失败', error);
+    ElMessage.error('获取健康综合评估数据失败，请检查网络连接或服务器状态');
+    // 使用默认值
+    healthAssessment.value = {
+      name: residents.value.find(r => r.id === id)?.name || '健康评分',
+      values: [0, 0, 0, 0, 0, 0],
+      totalScore: '0.0'
+    };
   }
 };
 
 // 获取全局告警日志
 const fetchAlerts = async () => {
-  const res = await request.get('/health-monitoring/alerts');
-  if (res.data && res.data.success) {
-    alerts.value = res.data.data;
+  try {
+    const res = await request.get('/health-monitoring/alerts');
+    if (res.data && res.data.success) {
+      alerts.value = res.data.data;
+    } else {
+      alerts.value = [];
+    }
+  } catch (error) {
+    console.error('获取告警日志失败', error);
+    alerts.value = [];
   }
 };
 
-// 切换居民事件
-const handleResidentChange = () => {
-  loadResidentData();
+// 选择居民
+const selectResident = (resident) => {
+  currentResidentId.value = resident.id;
+  loadResidentData(resident.id);
+};
+
+// 加载默认数据
+const loadDefaultData = (residentId) => {
+  // 设置默认值
+  currentVitals.value = {
+    heartRate: 0,
+    oxygen: 0,
+    temperature: 0,
+    bp: { systolic: 0, diastolic: 0 },
+    sugar: { level: 0 }
+  };
+  
+  // 清空趋势数据
+  trendData.value = [];
+  
+  // 设置默认健康评估
+  healthAssessment.value = {
+    name: residents.value.find(r => r.id === residentId)?.name || '健康评分',
+    values: [0, 0, 0, 0, 0, 0]
+  };
+  
+  // 更新图表
+  updateVitalGauges();
+  updateTrendChart();
+  updateAssessmentChart();
 };
 
 // --- ECharts 图表逻辑 ---
 
-// 初始化/更新 仪表盘
-const updateGauges = () => {
-  if (!hrGauge.value || !spo2Gauge.value) return;
-
-  const hrValue = vitals.value.heartRate || 0;
-  const spo2Value = vitals.value.bloodOxygen || 0;
-
-  // 心率仪表盘
-  if (!chartInstanceHr) chartInstanceHr = echarts.init(hrGauge.value);
-  chartInstanceHr.setOption(getGaugeOption('心率', hrValue, '#10b981', 150));
+// 初始化/更新 实时体征仪表盘
+const updateVitalGauges = () => {
+  if (!oxygenGauge.value || !temperatureGauge.value || !systolicGauge.value || !bloodSugarGauge.value) return;
 
   // 血氧仪表盘
-  if (!chartInstanceSpo2) chartInstanceSpo2 = echarts.init(spo2Gauge.value);
-  chartInstanceSpo2.setOption(getGaugeOption('血氧', spo2Value, '#3b82f6', 100));
+  if (!chartInstanceOxygen) chartInstanceOxygen = echarts.init(oxygenGauge.value);
+  chartInstanceOxygen.setOption(getGaugeOption('血氧', currentVitals.value.oxygen || 95, '#10b981', 100));
+
+  // 体温仪表盘
+  if (!chartInstanceTemperature) chartInstanceTemperature = echarts.init(temperatureGauge.value);
+  chartInstanceTemperature.setOption(getGaugeOption('体温', currentVitals.value.temperature || 36.5, '#3b82f6', 42));
+
+  // 收缩压仪表盘
+  if (!chartInstanceSystolic) chartInstanceSystolic = echarts.init(systolicGauge.value);
+  chartInstanceSystolic.setOption(getGaugeOption('收缩压', currentVitals.value.bp?.systolic || 120, '#f43f5e', 200));
+
+  // 血糖仪表盘
+  if (!chartInstanceBloodSugar) chartInstanceBloodSugar = echarts.init(bloodSugarGauge.value);
+  chartInstanceBloodSugar.setOption(getGaugeOption('血糖', currentVitals.value.sugar?.level || 5.5, '#fbbf24', 15));
 };
 
 const getGaugeOption = (title, value, color, maxVal) => ({
   series: [{
     type: 'gauge',
     startAngle: 90, endAngle: -270,
-    min: 0, max: maxVal,
+    min: maxVal === 42 ? 35 : 0, // 体温特殊处理
+    max: maxVal,
     pointer: { show: false },
     progress: { show: true, overlap: false, roundCap: true, clip: false, itemStyle: { color: color } },
     axisLine: { lineStyle: { width: 8, color: [[1, 'rgba(255,255,255,0.1)']] } },
@@ -366,60 +741,80 @@ const getGaugeOption = (title, value, color, maxVal) => ({
   }]
 });
 
-// 初始化/更新 趋势图
-const updateTrendChart = async () => {
+// 初始化/更新 体征趋势图
+const updateTrendChart = () => {
   if (!trendChart.value) return;
-  
-  // 如果是切换类型，需要重新拉取数据
-  if (trendData.value.length === 0) {
-    await fetchTrendData(currentResidentId.value);
-  }
 
   if (!chartInstanceTrend) chartInstanceTrend = echarts.init(trendChart.value);
 
   // 准备数据
-  const dates = trendData.value.map(item => {
-    const d = new Date(item.measureTime);
-    return `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
-  });
+  const dates = trendData.value.map(item => item.date);
 
-  let series = [];
-  let legendData = [];
-
-  if (dataType.value === 'bp') {
-    legendData = ['收缩压', '舒张压'];
-    series = [
-      {
-        name: '收缩压', type: 'line', smooth: true,
-        data: trendData.value.map(item => item.systolic),
-        itemStyle: { color: '#f43f5e' },
-        lineStyle: { width: 3 },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1, [{offset:0, color:'rgba(244,63,94,0.3)'}, {offset:1, color:'rgba(0,0,0,0)'}]) }
-      },
-      {
-        name: '舒张压', type: 'line', smooth: true,
-        data: trendData.value.map(item => item.diastolic),
-        itemStyle: { color: '#fbbf24' },
-        lineStyle: { width: 3 }
-      }
-    ];
-  } else {
-    legendData = ['体温'];
-    series = [
-      {
-        name: '体温', type: 'line', smooth: true,
-        data: trendData.value.map(item => item.temperature),
-        itemStyle: { color: '#3b82f6' },
-        lineStyle: { width: 3 },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1, [{offset:0, color:'rgba(59, 130, 246, 0.3)'}, {offset:1, color:'rgba(0,0,0,0)'}]) }
-      }
-    ];
-  }
+  // 构建多体征趋势数据
+  const series = [
+    {
+      name: '收缩压', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.bp?.systolic || 0),
+      itemStyle: { color: '#f43f5e' },
+      lineStyle: { width: 2 },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1, [{offset:0, color:'rgba(244,63,94,0.3)'}, {offset:1, color:'rgba(0,0,0,0)'}]) }
+    },
+    {
+      name: '舒张压', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.bp?.diastolic || 0),
+      itemStyle: { color: '#fbbf24' },
+      lineStyle: { width: 2 }
+    },
+    {
+      name: '心率', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.hr || 0),
+      itemStyle: { color: '#3b82f6' },
+      lineStyle: { width: 2 }
+    },
+    {
+      name: '血糖', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.sugar || 0),
+      itemStyle: { color: '#8b5cf6' },
+      lineStyle: { width: 2 }
+    },
+    {
+      name: '血氧', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.oxygen || 0),
+      itemStyle: { color: '#10b981' },
+      lineStyle: { width: 2 }
+    },
+    {
+      name: '体温', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.temp || 0),
+      itemStyle: { color: '#ec4899' },
+      lineStyle: { width: 2 }
+    },
+    {
+      name: '睡眠质量', type: 'line', smooth: true,
+      data: trendData.value.map(item => item.sleep || 0),
+      itemStyle: { color: '#14b8a6' },
+      lineStyle: { width: 2 }
+    }
+  ];
 
   const option = {
     backgroundColor: 'transparent',
-    tooltip: { trigger: 'axis', backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: '#334155', textStyle: { color: '#f1f5f9' } },
-    legend: { data: legendData, textStyle: { color: '#94a3b8' }, top: 0, right: 0 },
+    tooltip: { 
+      trigger: 'axis', 
+      backgroundColor: 'rgba(15, 23, 42, 0.9)', 
+      borderColor: '#334155', 
+      textStyle: { color: '#f1f5f9' },
+      alwaysShowContent: true,
+      triggerOn: 'mousemove',
+      enterable: true
+    },
+    legend: { 
+      data: ['收缩压', '舒张压', '心率', '血糖', '血氧', '体温', '睡眠质量'], 
+      textStyle: { color: '#94a3b8' }, 
+      top: 0, 
+      right: 0,
+      type: 'scroll'
+    },
     grid: { left: '10', right: '10', bottom: '0', top: '60', containLabel: true },
     xAxis: { 
       type: 'category', 
@@ -432,13 +827,107 @@ const updateTrendChart = async () => {
     yAxis: { 
       type: 'value', 
       splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)', type: 'dashed' } },
-      axisLabel: { color: '#64748b' },
-      min: (value) => Math.floor(value.min * 0.95) // 动态Y轴
+      axisLabel: { color: '#64748b' }
     },
     series: series
   };
   
   chartInstanceTrend.setOption(option, true); // true 表示不合并，完全重绘
+};
+
+// 初始化/更新 健康综合评估雷达图
+const updateAssessmentChart = () => {
+  if (!assessmentChart.value) return;
+
+  if (!chartInstanceAssessment) chartInstanceAssessment = echarts.init(assessmentChart.value);
+
+  const residentName = residents.value.find(r => r.id === currentResidentId.value)?.name || '健康评分';
+  const totalScore = healthAssessment.value.totalScore || '0.0';
+
+  const option = {
+    backgroundColor: 'transparent',
+    title: {
+      text: `${residentName}·综合健康评分: ${totalScore}`,
+      left: 'center',
+      top: '10',
+      textStyle: {
+        color: '#10b981',
+        fontSize: 14,
+        fontWeight: 'bold'
+      }
+    },
+    tooltip: { 
+      trigger: 'item',
+      backgroundColor: 'rgba(15, 23, 42, 0.9)',
+      borderColor: '#334155',
+      textStyle: { color: '#f1f5f9' },
+      formatter: '{b}: {c}分'
+    },
+    radar: {
+      indicator: [
+        { name: '血压', max: 100 },
+        { name: '血糖', max: 100 },
+        { name: '血氧', max: 100 },
+        { name: '心率', max: 100 },
+        { name: '体温', max: 100 },
+        { name: '睡眠质量', max: 100 }
+      ],
+      radius: '70%',
+      splitArea: { 
+        show: true, 
+        areaStyle: { 
+          color: ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.1)'] 
+        } 
+      },
+      axisLine: { 
+        lineStyle: { 
+          color: 'rgba(255,255,255,0.2)' 
+        } 
+      },
+      splitLine: { 
+        lineStyle: { 
+          color: 'rgba(255,255,255,0.1)' 
+        } 
+      },
+      name: {
+        textStyle: {
+          color: '#64748b',
+          fontSize: 12
+        }
+      }
+    },
+    series: [{
+      name: '健康评分',
+      type: 'radar',
+      data: [{
+        value: healthAssessment.value.values,
+        name: residentName,
+        areaStyle: { 
+          color: 'rgba(59, 130, 246, 0.3)' 
+        },
+        lineStyle: { 
+          color: '#3b82f6', 
+          width: 2 
+        },
+        itemStyle: { 
+          color: '#3b82f6' 
+        }
+      }]
+    }]
+  };
+  
+  chartInstanceAssessment.setOption(option, true);
+};
+
+// 3D楼层可视化相关方法
+const switchFloor = (floor) => {
+  // 切换楼层逻辑，需要与BuildingScene组件通信
+  console.log('切换到', floor, '楼');
+};
+
+const resetView = () => {
+  // 重置视角逻辑，需要与BuildingScene组件通信
+  console.log('重置视角');
 };
 
 
@@ -461,27 +950,33 @@ const formatTimeOnly = (timeStr) => {
     return timeStr.substring(0, 5);
 }
 
-const calcPercent = (val, total) => {
-  if (!val || !total) return 0;
-  return Math.round((val / total) * 100);
+const handleResize = () => {
+  [chartInstanceTrend, chartInstanceAssessment, chartInstanceOxygen, chartInstanceTemperature, chartInstanceSystolic, chartInstanceBloodSugar].forEach(c => c && c.resize());
 };
 
-const handleResize = () => {
-  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2].forEach(c => c && c.resize());
-};
+// 定期刷新数据的定时器
+let refreshTimer = null;
 
 // --- 生命周期 ---
 onMounted(() => {
-  fetchResidents(); // 启动数据加载链
+  loadResidents(); // 启动数据加载链
 
   window.addEventListener('resize', handleResize);
   timer = setInterval(() => currentTime.value = new Date().toLocaleString(), 1000);
+  
+  // 定期刷新数据（5秒）
+  refreshTimer = setInterval(() => {
+    if (currentResidentId.value) {
+      loadResidentData(currentResidentId.value);
+    }
+  }, 5000);
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
   clearInterval(timer);
-  [chartInstanceTrend, chartInstanceHr, chartInstanceSpo2].forEach(c => c && c.dispose());
+  clearInterval(refreshTimer);
+  [chartInstanceTrend, chartInstanceAssessment, chartInstanceOxygen, chartInstanceTemperature, chartInstanceSystolic, chartInstanceBloodSugar].forEach(c => c && c.dispose());
 });
 </script>
 
@@ -611,6 +1106,46 @@ onUnmounted(() => {
 .gauge-single { display: flex; flex-direction: column; align-items: center; width: 48%; }
 .echarts-gauge { width: 100%; height: 90px; }
 .gauge-meta { font-size: 11px; color: var(--text-muted); margin-top: -8px; }
+
+/* 体征卡片样式 */
+.vitals-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.vital-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 0;
+  margin-top: 10px;
+}
+
+.echarts-gauge {
+  width: 100%;
+  height: 100px;
+  margin-bottom: 15px;
+  transform: translateY(15px); /* 下移仪表盘，调整为15px */
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.vital-value {
+  font-size: 24px;
+  font-weight: bold;
+  color: var(--text-main);
+  margin-top: 10px;
+  text-align: center;
+  width: 100%;
+  word-wrap: break-word;
+  overflow: visible;
+  white-space: normal;
+}
 
 .advice-content { display: flex; gap: 10px; font-size: 12px; line-height: 1.4; color: var(--text-main); }
 .ai-avatar { width: 28px; height: 28px; background: linear-gradient(135deg, #ec4899, #8b5cf6); border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10px; color: white; box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3); }

@@ -14,17 +14,15 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
-
     proxy: {
-
-      // ✅ 1️⃣ AI 接口（不 rewrite）
+      // ✅ AI 接口（关键）
       '/api/ai': {
         target: 'http://localhost:8990',
-        changeOrigin: true
-        // ❗ 不要 rewrite
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
       },
 
-      // ✅ 2️⃣ 其他接口（保持原方案）
+      // 其他接口
       '/api': {
         target: 'http://localhost:8990',
         changeOrigin: true,

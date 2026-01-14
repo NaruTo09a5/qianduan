@@ -139,81 +139,77 @@ const maxZoom = 2.0;
 const selectedResident = ref(null);
 const lastUpdateTime = ref(new Date().toLocaleTimeString());
 
+// 存储每个老人的动态位置信息
+const dynamicResidentLocations = ref({});
+
 // 定时器
 let updateTimer = null;
 
-// 模拟老人位置数据，包含更详细的位置信息和动态变化
-const residentLocationData = {
-  // 老人当前位置数据
-  current: {
-    '张大军': { x: 90, y: 55, area: '房间101', floor: 1, room: '101' },
-    '刘秀芬': { x: 150, y: 245, area: '活动中心', floor: 1, room: null },
-    '李牛花': { x: 310, y: 95, area: '中心花园', floor: 1, room: null },
-    '唐莹': { x: 290, y: 175, area: '花园休息区1', floor: 1, room: null },
-    '王建国': { x: 200, y: 55, area: '房间102', floor: 1, room: '102' },
-    '陈秀兰': { x: 90, y: 115, area: '房间201', floor: 2, room: '201' },
-    '赵胜利': { x: 200, y: 115, area: '房间202', floor: 2, room: '202' },
-    '孙玉梅': { x: 90, y: 175, area: '房间301', floor: 3, room: '301' },
-    '周明': { x: 200, y: 175, area: '房间302', floor: 3, room: '302' },
-    '吴芳': { x: 90, y: 205, area: '房间303', floor: 3, room: '303' },
-    '郑强': { x: 200, y: 205, area: '房间304', floor: 3, room: '304' },
-    '陈小明': { x: 150, y: 85, area: '二楼走廊', floor: 2, room: null },
-    '林小红': { x: 385, y: 145, area: '医疗室', floor: 1, room: null },
-    '刘大伟': { x: 315, y: 245, area: '主餐厅', floor: 1, room: null }
-  },
-  // 房间位置数据，用于定位
-  rooms: {
-    '101': { x: 90, y: 55, area: '房间101', floor: 1, center: true },
-    '102': { x: 200, y: 55, area: '房间102', floor: 1, center: true },
-    '103': { x: 90, y: 85, area: '房间103', floor: 1, center: true },
-    '104': { x: 200, y: 85, area: '房间104', floor: 1, center: true },
-    '201': { x: 90, y: 115, area: '房间201', floor: 2, center: true },
-    '202': { x: 200, y: 115, area: '房间202', floor: 2, center: true },
-    '203': { x: 90, y: 145, area: '房间203', floor: 2, center: true },
-    '204': { x: 200, y: 145, area: '房间204', floor: 2, center: true },
-    '301': { x: 90, y: 175, area: '房间301', floor: 3, center: true },
-    '302': { x: 200, y: 175, area: '房间302', floor: 3, center: true },
-    '303': { x: 90, y: 205, area: '房间303', floor: 3, center: true },
-    '304': { x: 200, y: 205, area: '房间304', floor: 3, center: true }
-  },
-  // 公共区域位置数据
-  areas: {
-    '护士站': { x: 60, y: 245, area: '护士站', floor: 1, center: true },
-    '活动中心': { x: 145, y: 255, area: '活动中心', floor: 1, center: true },
-    '康复训练室': { x: 235, y: 245, area: '康复训练室', floor: 1, center: true },
-    '主餐厅': { x: 315, y: 255, area: '主餐厅', floor: 1, center: true },
-    '私人用餐区': { x: 390, y: 245, area: '私人用餐区', floor: 1, center: true },
-    '中心花园': { x: 315, y: 95, area: '中心花园', floor: 1, center: true },
-    '东侧花园': { x: 390, y: 80, area: '东侧花园', floor: 1, center: true },
-    '景观水池': { x: 315, y: 85, area: '景观水池', floor: 1, center: true },
-    '喷泉': { x: 392, y: 87, area: '喷泉', floor: 1, center: true },
-    '花园休息区1': { x: 295, y: 175, area: '花园休息区1', floor: 1, center: true },
-    '花园休息区2': { x: 335, y: 175, area: '花园休息区2', floor: 1, center: true },
-    '室内休息区': { x: 60, y: 280, area: '室内休息区', floor: 1, center: true },
-    '医疗室': { x: 390, y: 145, area: '医疗室', floor: 1, center: true },
-    '办公室': { x: 390, y: 185, area: '办公室', floor: 1, center: true },
-    '设备间': { x: 390, y: 215, area: '设备间', floor: 1, center: true },
-    '停车场': { x: 340, y: 305, area: '停车场', floor: 1, center: true },
-    '主入口': { x: 155, y: 225, area: '主入口', floor: 1, center: true },
-    '一楼走廊': { x: 150, y: 70, area: '一楼走廊', floor: 1, center: false },
-    '二楼走廊': { x: 150, y: 130, area: '二楼走廊', floor: 2, center: false },
-    '三楼走廊': { x: 150, y: 190, area: '三楼走廊', floor: 3, center: false }
+// 地图区域边界 - 根据mapData.features计算的有效坐标范围
+const mapBounds = {
+  minX: 40,
+  maxX: 410,
+  minY: 40,
+  maxY: 320
+};
+
+// 生成随机位置（在地图有效区域内）
+const generateRandomPosition = (currentPosition = null) => {
+  // 如果有当前位置，在其附近生成新位置（实现平滑移动效果）
+  if (currentPosition && Math.random() < 0.7) {
+    // 70%概率在当前位置附近移动，最大移动距离±30
+    const moveRange = 30;
+    const newX = Math.max(mapBounds.minX, Math.min(mapBounds.maxX, currentPosition.x + (Math.random() - 0.5) * moveRange * 2));
+    const newY = Math.max(mapBounds.minY, Math.min(mapBounds.maxY, currentPosition.y + (Math.random() - 0.5) * moveRange * 2));
+    return { x: newX, y: newY };
+  } else {
+    // 30%概率随机生成一个新位置
+    const newX = Math.random() * (mapBounds.maxX - mapBounds.minX) + mapBounds.minX;
+    const newY = Math.random() * (mapBounds.maxY - mapBounds.minY) + mapBounds.minY;
+    return { x: newX, y: newY };
   }
 };
 
-// 为老人生成随机动态位置变化
-const generateDynamicLocation = (residentName, currentLocation) => {
-  // 80% 概率保持原位，20% 概率随机移动
-  if (Math.random() < 0.8) {
-    return currentLocation;
+// 根据坐标获取所在区域
+const getAreaByCoordinates = (x, y) => {
+  // 遍历所有地图区域，查找包含该坐标的区域
+  for (const feature of mapData.features) {
+    if (feature.geometry.type === 'Polygon') {
+      const coordinates = feature.geometry.coordinates[0];
+      // 简化的多边形包含检测
+      const minFeatureX = Math.min(...coordinates.map(coord => coord[0]));
+      const maxFeatureX = Math.max(...coordinates.map(coord => coord[0]));
+      const minFeatureY = Math.min(...coordinates.map(coord => coord[1]));
+      const maxFeatureY = Math.max(...coordinates.map(coord => coord[1]));
+      
+      if (x >= minFeatureX && x <= maxFeatureX && y >= minFeatureY && y <= maxFeatureY) {
+        return {
+          area: feature.properties.name,
+          floor: feature.properties.floor || 1
+        };
+      }
+    }
   }
+  // 默认返回中心花园
+  return { area: '中心花园', floor: 1 };
+};
+
+// 为老人生成或更新动态位置
+const updateResidentPosition = (resident) => {
+  const residentId = resident.id || resident.name;
+  let currentPos = dynamicResidentLocations.value[residentId];
   
-  // 随机选择一个新位置
-  const allLocations = { ...residentLocationData.rooms, ...residentLocationData.areas };
-  const locationKeys = Object.keys(allLocations);
-  const randomLocationKey = locationKeys[Math.floor(Math.random() * locationKeys.length)];
+  // 生成新位置
+  const newPos = generateRandomPosition(currentPos);
+  const areaInfo = getAreaByCoordinates(newPos.x, newPos.y);
   
-  return allLocations[randomLocationKey];
+  // 更新动态位置
+  dynamicResidentLocations.value[residentId] = {
+    ...newPos,
+    ...areaInfo
+  };
+  
+  return dynamicResidentLocations.value[residentId];
 };
 
 // 养老院详细平面图数据 - 增强版
@@ -611,29 +607,51 @@ const updateMap = () => {
   };
 
   // 生成老人位置数据，包含更详细的位置信息
-  const residentLocations = props.residents.map(resident => {
-    // 获取老人当前位置数据或根据房间号定位
-    const currentLocation = residentLocationData.current[resident.name] || 
-                           residentLocationData.rooms[resident.room_number] || 
-                           residentLocationData.areas['中心花园'];
-    
-    // 添加一些随机变化，模拟动态位置
-    const dynamicLocation = generateDynamicLocation(resident.name, currentLocation);
-    
-    return {
-      name: resident.name,
-      value: [dynamicLocation.x, dynamicLocation.y, resident.age],
-      riskLevel: resident.risk_level || 'low',
-      roomNumber: resident.room_number,
-      bedNumber: resident.bed_number,
-      temperature: resident.temperature || (36.2 + Math.random() * 1.5).toFixed(1),
-      heartRate: resident.heart_rate || (65 + Math.random() * 30).toFixed(0),
-      bloodOxygen: resident.blood_oxygen || (95 + Math.random() * 5).toFixed(0),
-      gender: resident.gender || (Math.random() > 0.5 ? 'male' : 'female'),
-      currentLocation: dynamicLocation.area,
-      floor: dynamicLocation.floor || 1
-    };
-  });
+    const residentLocations = props.residents
+      .filter(resident => resident.status === '入住') // 只显示入住的老人
+      .map(resident => {
+      try {
+        // 确保resident有必要的字段
+        if (!resident || !resident.name) return null;
+        
+        // 处理真实API数据：获取房间号，支持不同格式
+        const roomNumber = resident.room_number || resident.roomNum || '';
+        
+        // 处理真实API数据：获取风险等级，支持不同字段名
+        const riskLevel = resident.risk_level || resident.riskLevel || 'low';
+        
+        // 处理真实API数据：获取健康数据，支持不同字段名
+        const latestHealth = resident.latestHealth || resident.healthData || {};
+        const temperature = latestHealth.temp || latestHealth.temperature || resident.temperature || '未知';
+        const heartRate = latestHealth.hr || latestHealth.heartRate || resident.heart_rate || '未知';
+        const bloodOxygen = latestHealth.oxygen || latestHealth.bloodOxygen || resident.blood_oxygen || '未知';
+        
+        // 处理真实API数据：获取性别，支持不同字段名
+        const gender = resident.gender || resident.sex || '';
+        
+        // 获取或更新老人的动态位置
+        const dynamicPos = updateResidentPosition(resident);
+        const { x, y, area, floor } = dynamicPos;
+        
+        return {
+          name: resident.name,
+          value: [x, y, resident.age || 0],
+          riskLevel: riskLevel,
+          roomNumber: roomNumber,
+          bedNumber: resident.bed_number || resident.bedNum || '',
+          temperature: temperature,
+          heartRate: heartRate,
+          bloodOxygen: bloodOxygen,
+          gender: gender,
+          currentLocation: area,
+          floor: floor,
+          id: resident.id // 添加ID用于唯一标识
+        };
+      } catch (error) {
+        console.error('生成老人位置数据失败:', error, resident);
+        return null;
+      }
+    }).filter(Boolean); // 过滤掉无效数据
 
   const option = {
     backgroundColor: '#f8fafc',
@@ -720,7 +738,10 @@ const updateMap = () => {
       },
       backgroundColor: 'transparent',
       borderWidth: 0,
-      transitionDuration: 0.3
+      transitionDuration: 0.3,
+      alwaysShowContent: true,
+      triggerOn: 'mousemove',
+      enterable: true
     },
     geo: {
       map: 'nursingHome',

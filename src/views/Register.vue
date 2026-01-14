@@ -151,17 +151,25 @@ const handleRegister = () => {
     if (valid) {
       loading.value = true
       
-      // 构造发送给后端的数据
-      const dataToSend = {
+      // 1. 复制一份表单数据，避免修改原表单影响显示
+      const submitData = {
           name: registerForm.name,
           username: registerForm.username,
           password: registerForm.password
       }
 
-      console.log('发送注册请求:', dataToSend)
+      // 2. 清洗数据：处理非必填项
+      // 对空字符串字段进行处理
+      for (const key in submitData) {
+        if (submitData[key] === '') {
+          submitData[key] = null
+        }
+      }
+
+      console.log('发送注册请求:', submitData)
       
-      // 发送注册请求
-      request.post('/auth/register', dataToSend).then(res => {
+      // 3. 发送请求
+      request.post('/auth/register', submitData).then(res => {
         console.log('注册响应:', res)
         if (res.data && res.data.success) {
           ElMessage.success('注册成功，请登录')

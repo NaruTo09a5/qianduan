@@ -1,12 +1,10 @@
 <template>
   <div class="elder-ai-chat">
-    <!-- 页面标题 -->
     <div class="page-header">
       <h2>智慧健康助手</h2>
       <p>小护将为您提供健康建议与生活指导</p>
     </div>
 
-    <!-- 聊天卡片 -->
     <el-card class="chat-card">
       <template #header>
         <div class="card-header">
@@ -15,32 +13,27 @@
         </div>
       </template>
 
-      <!-- 聊天区域 -->
       <div class="chat-container">
         <div class="chat-messages" ref="chatMessages">
-
           <!-- 欢迎语 -->
           <div v-if="messages.length === 0" class="message ai-message">
             <div class="bubble">
-              您好！我是您的智慧健康助手小护 😊  
-              <br />  
+              您好！我是您的智慧健康助手小护 😊<br />
               您可以向我咨询健康、饮食、生活习惯等问题。
             </div>
           </div>
 
-          <!-- 消息列表 -->
+          <!-- 聊天记录 -->
           <div
             v-for="(msg, index) in messages"
             :key="index"
             :class="['message', msg.sender === 'user' ? 'user-message' : 'ai-message']"
           >
-            <div class="bubble">
-              {{ msg.content }}
-            </div>
+            <div class="bubble">{{ msg.content }}</div>
             <div class="time">{{ msg.time }}</div>
           </div>
 
-          <!-- 加载中 -->
+          <!-- AI 加载中 -->
           <div v-if="loading" class="message ai-message">
             <div class="bubble loading">
               <el-icon class="spin"><Loading /></el-icon>
@@ -99,6 +92,14 @@ import {
 } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
+// 登录用户（必须包含 residentId）
+const user = JSON.parse(localStorage.getItem('user'))
+const residentId = user?.residentId
+
+if (!residentId) {
+  ElMessage.error('未获取到老人信息，请重新登录')
+}
+
 // 聊天数据
 const messages = ref([])
 const input = ref('')
@@ -116,9 +117,8 @@ const quickQuestions = [
 // 发送消息
 const sendMessage = async () => {
   const text = input.value.trim()
-  if (!text || loading.value) return
+  if (!text || loading.value || !residentId) return
 
-  // 添加用户消息
   messages.value.push({
     sender: 'user',
     content: text,
@@ -131,9 +131,9 @@ const sendMessage = async () => {
   scrollToBottom()
 
   try {
-    // ✅ 与后端 AiChatController 完全一致
     const res = await request.post('/ai/chat', {
-      question: text
+      question: text,
+      residentId: residentId
     })
 
     if (res.data.code === 200) {
@@ -145,9 +145,9 @@ const sendMessage = async () => {
     } else {
       ElMessage.error(res.data.msg || 'AI 回复失败')
     }
-  } catch (err) {
+  } catch (e) {
     ElMessage.error('AI 服务异常')
-    console.error(err)
+    console.error(e)
   } finally {
     loading.value = false
     nextTick(scrollToBottom)
